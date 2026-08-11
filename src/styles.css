@@ -1,0 +1,278 @@
+@import 'tailwindcss';
+
+/*
+ * Class-based dark mode. The `.dark` class is put on <html> before first paint
+ * by the inline script in index.html, including when the stored preference is
+ * "system" — so the stylesheet never has to ask `prefers-color-scheme` itself,
+ * and there is exactly one source of truth for which theme is active.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* ------------------------------------------------------------------ *
+   * Palette — the same values as the public site's `@theme` block.
+   * Copied rather than imported: it is CSS, so there is nothing to share.
+   * If the site's palette moves, move these with it.
+   * ------------------------------------------------------------------ */
+
+  /* Neutral ramp, tinted toward the brand navy so greys and brand surfaces
+     share one temperature. */
+  --color-ink-50: #f6f7fa;
+  --color-ink-100: #edeef4;
+  --color-ink-200: #d9dbe6;
+  --color-ink-300: #b4b8cb;
+  --color-ink-400: #8990a8;
+  --color-ink-500: #676e89;
+  --color-ink-600: #4e546d;
+  --color-ink-700: #3b4058;
+  --color-ink-800: #262b41;
+  --color-ink-900: #12162b;
+  --color-ink-950: #0b1030;
+
+  --color-brand-50: #f2f4fb;
+  --color-brand-100: #e4e7f6;
+  --color-brand-500: #1e2a78;
+  --color-brand-600: #16205c;
+  --color-brand-700: #111845;
+
+  /* Warm accent — the highest-emphasis mark on a dark surface, and nothing
+     else. Never the only carrier of meaning. */
+  --color-gold-100: #fdf0d6;
+  --color-gold-400: #f0a21b;
+  --color-gold-800: #8a5a00;
+
+  /* ------------------------------------------------------------------ *
+   * Semantic tokens — the layer that flips between themes.
+   *
+   * Components name the ROLE (`bg-panel`, `text-muted`) and never the
+   * palette step, so one override block below is the entire dark theme and
+   * no component carries a `dark:` variant for colour. Every pair here is
+   * checked against WCAG 2.2 AA in both themes; `faint` is the one
+   * exception and is for placeholders and disabled states only.
+   * ------------------------------------------------------------------ */
+
+  --color-canvas: #f6f7fa;
+  --color-panel: #ffffff;
+  --color-panel-soft: #f2f3f8;
+  --color-line: #d9dbe6;
+  --color-line-soft: #edeef4;
+
+  --color-heading: #0b1030;
+  --color-body: #262b41;
+  --color-muted: #5b6280;
+  --color-faint: #8990a8;
+
+  --color-accent: #1e2a78;
+  --color-accent-soft: #e4e7f6;
+  --color-primary: #1e2a78;
+  --color-primary-hover: #16205c;
+  --color-on-primary: #ffffff;
+
+  --color-danger: #c62828;
+  --color-danger-hover: #a51f1f;
+  --color-danger-soft: #fdeaea;
+  --color-danger-text: #8f1d1d;
+  --color-danger-line: #f3c9c9;
+  --color-success-soft: #e8f6ef;
+  --color-success-text: #0f5c43;
+  --color-success-line: #bfe3d4;
+  --color-warn-soft: #fdf3e0;
+  --color-warn-text: #7a4a06;
+
+  /* The navigation rail is navy in both themes, the way the public site's
+     footer and utility strip are. It is the one surface that does not
+     lighten in light mode. */
+  --color-nav: #0b1030;
+  --color-nav-text: #ffffff;
+  --color-nav-muted: #a8b0cd;
+  --color-nav-soft: #1b2350;
+  --color-nav-line: #232b57;
+
+  --font-sans:
+    'IBM Plex Sans Arabic', 'Noto Sans Arabic', ui-sans-serif, system-ui, sans-serif;
+}
+
+/*
+ * The dark theme. Surfaces are the site's navy world rather than a generic
+ * grey: canvas sits just above black-navy, panels lift a step, and the rail
+ * drops below the canvas so it still reads as a separate plane.
+ */
+.dark {
+  --color-canvas: #0e1330;
+  --color-panel: #161c3d;
+  --color-panel-soft: #1d244b;
+  --color-line: #2b3360;
+  --color-line-soft: #212949;
+
+  --color-heading: #f6f7fa;
+  --color-body: #d7dbeb;
+  --color-muted: #a1a9c6;
+  --color-faint: #7a83a4;
+
+  /* Indigo has to come up a long way to stay legible on navy; the brand
+     step itself is unreadable here. */
+  --color-accent: #96a3f2;
+  --color-accent-soft: #1c2555;
+  --color-primary: #3b4bb5;
+  --color-primary-hover: #4a5ac9;
+  --color-on-primary: #ffffff;
+
+  --color-danger-soft: #3a1520;
+  --color-danger-text: #fca5a5;
+  --color-danger-line: #6b2430;
+  --color-success-soft: #0d2b22;
+  --color-success-text: #6ee7b7;
+  --color-success-line: #1d5443;
+  --color-warn-soft: #33240a;
+  --color-warn-text: #fcd34d;
+
+  --color-nav: #090d24;
+  --color-nav-muted: #a1a9c6;
+  --color-nav-soft: #1c2555;
+  --color-nav-line: #1e2547;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  /* Tells the browser which way to paint scrollbars, form controls and the
+     canvas behind the page. Without it a dark page keeps light scrollbars. */
+  color-scheme: light;
+}
+
+html.dark {
+  color-scheme: dark;
+}
+
+body {
+  background-color: var(--color-canvas);
+  color: var(--color-body);
+  font-family: var(--font-sans);
+  line-height: 1.6;
+}
+
+/*
+ * Content fields are Arabic and Kurdish as often as English. Anything carrying
+ * `dir="rtl"` gets the extra leading Arabic script needs, and is never
+ * letter-spaced — Arabic letters join, and spacing breaks the joins.
+ */
+[dir='rtl'] {
+  line-height: 1.85;
+  letter-spacing: normal;
+}
+
+/* Staff paste ministry names and URLs that would otherwise widen a table cell. */
+:is(h1, h2, h3, h4, p, li, td, th, dd, dt) {
+  overflow-wrap: anywhere;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* ---------------------------------------------------------------------- *
+ * Motion
+ *
+ * Every animation here is functional: it says something changed, or that
+ * something is still loading. Durations stay under 300ms so nothing stands
+ * between an editor and the next field.
+ * ---------------------------------------------------------------------- */
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* A rejected save has to be noticed even when the alert lands above the fold
+   the editor is not looking at. Two small shakes, then still. */
+@keyframes nudge {
+  0%,
+  100% {
+    transform: none;
+  }
+  20% {
+    transform: translateX(-4px);
+  }
+  40% {
+    transform: translateX(4px);
+  }
+  60% {
+    transform: translateX(-2px);
+  }
+  80% {
+    transform: translateX(2px);
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.animate-rise {
+  animation: rise 220ms ease-out both;
+}
+
+.animate-fade-in {
+  animation: fade-in 180ms ease-out both;
+}
+
+.animate-nudge {
+  animation: nudge 320ms ease-in-out both;
+}
+
+/*
+ * Skeleton rows stand in for a pending list. They are shaped like the table
+ * that is coming, so the layout does not jump when the data lands — which a
+ * centred spinner cannot do.
+ */
+.skeleton {
+  background-image: linear-gradient(
+    90deg,
+    var(--color-line-soft) 0%,
+    var(--color-panel-soft) 30%,
+    var(--color-line-soft) 60%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+/*
+ * Respect a reader who has asked the system to reduce motion. This has to
+ * cover the infinite shimmer too, so the skeleton is flattened to a static
+ * fill rather than left spinning at 0.01ms.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .skeleton {
+    background-image: none;
+    background-color: var(--color-line-soft);
+  }
+}

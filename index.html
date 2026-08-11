@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#0b1030" />
+    <title>Irshad Admin</title>
+    <script>
+      /*
+       * Runs before the first paint, so a dark-theme user never sees a white
+       * flash. It is inline and duplicated from `src/lib/theme.tsx` on
+       * purpose: any module import would land after the browser has already
+       * painted the body. Keep the storage key and the class in step with
+       * that file.
+       */
+      (function () {
+        try {
+          var stored = localStorage.getItem('irshad-admin:theme');
+          var mode = stored === 'light' || stored === 'dark' ? stored : 'system';
+          var dark =
+            mode === 'dark' ||
+            (mode === 'system' &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.classList.toggle('dark', dark);
+        } catch (error) {
+          /* Private mode can refuse localStorage. Light is the safe default. */
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
