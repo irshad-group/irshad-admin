@@ -18,12 +18,13 @@ backend, same collection registry, same records; different runtime.
 
 ## Running it
 
-The main repository must sit **beside** this one — see [Shared
-source](#shared-source-the-alias) for why.
+This repo builds standalone. The main repository only needs to sit **beside**
+this one when refreshing the shared modules — see [Shared
+source](#shared-source-the-alias).
 
 ```
 irshad-workspace/
-├── irshad-frontend/   ← the Next.js app; shared modules are read from here
+├── irshad-frontend/   ← the Next.js app; source of truth for src/shared
 └── irshad-admin/      ← you are here
 ```
 
@@ -40,6 +41,8 @@ npm run dev                    # http://localhost:5174
 | `npm run preview` | Serve the built `dist/` |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | ESLint |
+| `npm run sync-shared` | Re-copy the shared modules from `../irshad-frontend` |
+| `npm run sync-shared:check` | Fail if `src/shared` has drifted from the frontend |
 
 Sign in with a `moderator` or `admin` account from the `users` collection. A
 `user`-role account is refused at the form.
@@ -50,30 +53,34 @@ Without that rewrite, `/procedures` 404s on a hard refresh.
 
 ## Shared source: the alias
 
-`@/` does **not** point into this project. It points at
-`../irshad-frontend/src`, configured in both `tsconfig.json` (`paths`) and
-`vite.config.ts` (`resolve.alias`). This app's own code is behind `~/`.
+`@/` points at `src/shared/` — vendored, committed copies of a handful of
+modules whose source of truth is `../irshad-frontend/src`, configured in both
+`tsconfig.json` (`paths`) and `vite.config.ts` (`resolve.alias`). This app's
+own code is behind `~/`.
 
-The reason for reusing the prefix rather than picking a fresh one is that the
-shared modules import *each other* as `@/...`. Keeping the prefix means they
-resolve unchanged, with no rewriting and no copies to keep in step.
+The reason for reusing the frontend's prefix rather than picking a fresh one is
+that the shared modules import *each other* as `@/...`. Keeping the prefix
+means they are copied byte-for-byte, with no import rewriting.
 
-The cost is a hard dependency on directory layout: move or rename
-`irshad-frontend` and this app stops building. That is a deliberate trade
-against the alternative, which is duplicating the registry and watching the two
-copies drift the first time someone adds a field.
+Earlier the alias pointed straight into the neighbour's working tree — no
+copies to drift, but the app could not build unless `irshad-frontend` sat
+beside it, which ruled out any standalone deploy (Railway's build context is
+this repo alone). The copies are the price of a self-contained build; the
+sync script keeps that price visible:
 
-`resolve.dedupe` pins `zod` to this project's copy. Resolved from where the
-shared `schema.ts` sits, a bare `zod` import would otherwise come out of
-`irshad-frontend/node_modules`.
+- `npm run sync-shared` re-copies the file list from the neighbour.
+- `npm run sync-shared:check` diffs and exits non-zero on drift — run it (or
+  wire it into CI) after pulling the main repo.
 
-The other cost is that the registry is a **moving target**. It is read from the
-neighbour's working tree, not from a published version, so a change over there
-lands here on the next `npm run dev` with no version bump to notice. When a new
-`FieldKind` appears, `EntityForm` falls through to a plain text input and
-`buildPayload` may serialise it wrongly — neither of which fails the build.
-Re-run `npm run build` after pulling the main repo, and grep this app for the
-new kind.
+The file list lives in `scripts/sync-shared.mjs`. Adding a shared module means
+adding a line there.
+
+The registry remains a **moving target** in the main repo. A change over there
+now lands here only when someone runs the sync — which is the point, but it
+also means forgetting to sync ships a stale contract. When a new `FieldKind`
+appears, `EntityForm` falls through to a plain text input and `buildPayload`
+may serialise it wrongly — neither of which fails the build. After syncing,
+re-run `npm run build` and grep this app for the new kind.
 
 ### Reused as-is
 
@@ -272,8 +279,8 @@ to a static fill rather than left looping at 0.01ms.
 ### Icons
 
 From the public site's set at `@/components/public/home/icons` — the same
-glyphs, through the same alias as the registry, so the two apps cannot drift
-apart visually. They appear on sidebar group headings, dashboard stat tiles,
+glyphs, vendored and synced the same way as the registry, so the two apps stay
+visually in step. They appear on sidebar group headings, dashboard stat tiles,
 empty states, alerts, the boolean column and destructive actions.
 
 Three glyphs are drawn locally in `components/ThemeToggle.tsx`: sun, moon and
@@ -368,9 +375,8 @@ Before this replaces the Next admin in anger it wants at least an end-to-end
 sign-in, create, edit, upload and delete against a development PocketBase
 instance.
 
-What was checked by hand: the dev server resolves the shared modules across the
-project boundary and serves deep links; the production build resolves `zod` to
-this project's copy; every collection in the registry answers the exact
+What was checked by hand: the dev server resolves the vendored shared modules
+and serves deep links; every collection in the registry answers the exact
 `getList` call its list view makes — the `defaultSort` and `expand` strings all
 match the live schema; every semantic colour pair clears its WCAG
 target in both themes; and the compiled stylesheet really contains the token

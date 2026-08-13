@@ -21,8 +21,7 @@
 
     "paths": {
       "~/*": ["./src/*"],
-      "@/*": ["../irshad-frontend/src/*"],
-      "zod": ["./node_modules/zod"]
+      "@/*": ["./src/shared/*"]
     }
   },
   "include": ["src", "vite.config.ts"]
