@@ -28,7 +28,7 @@ export function RelationFilter({
       disabled={isPending}
       aria-label={`Filter by ${def.label.toLowerCase()}`}
       onChange={(event) => onChange(event.target.value)}
-      className={cn(inputClass, 'w-56')}
+      className={cn(inputClass, 'w-full sm:w-56')}
     >
       <option value="">
         {def.label}: {isPending ? 'loading…' : 'all'}
@@ -63,9 +63,9 @@ export function SearchBox({
         event.preventDefault();
         onSearch(draft.trim());
       }}
-      className="flex items-center gap-2"
+      className="flex w-full flex-wrap items-center gap-2 sm:w-auto"
     >
-      <div className="relative">
+      <div className="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
         <span className="pointer-events-none absolute inset-y-0 start-0 flex items-center ps-3 text-faint">
           <Icon name="search" className="size-4" />
         </span>
@@ -75,7 +75,7 @@ export function SearchBox({
           onChange={(event) => setDraft(event.target.value)}
           placeholder={placeholder}
           aria-label={placeholder}
-          className={cn(inputClass, 'w-72 ps-9')}
+          className={cn(inputClass, 'w-full ps-9')}
         />
       </div>
       <button type="submit" className={buttonClass('secondary')}>

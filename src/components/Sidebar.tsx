@@ -8,6 +8,7 @@ import { useContentLocale } from '~/lib/content-locale';
 import { contentLocales, localeLabels } from '~/lib/i18n';
 import ThemeToggle from '~/components/ThemeToggle';
 import { cn, Icon, type IconName } from '~/components/ui';
+import { ExtraIcon } from '~/components/icons-extra';
 
 /**
  * The navigation rail is navy in both themes, the way the public site's footer
@@ -40,9 +41,14 @@ function ActiveBar() {
 export default function Sidebar({
   user,
   onSignOut,
+  open,
+  onClose,
 }: {
   user: SessionUser;
   onSignOut: () => void;
+  /** Below `lg` the rail is a drawer; these two say whether it is out. */
+  open: boolean;
+  onClose: () => void;
 }) {
   const admin = isAdmin(user);
   const { locale, setLocale } = useContentLocale();
@@ -52,8 +58,14 @@ export default function Sidebar({
   const visible = collections.filter((c) => !c.adminOnly || admin);
 
   return (
-    <aside className="flex w-60 shrink-0 flex-col border-e border-nav-line bg-nav">
-      <div className="border-b border-nav-line px-4 py-4">
+    <aside
+      className={cn(
+        'fixed inset-y-0 start-0 z-40 flex w-60 shrink-0 flex-col border-e border-nav-line bg-nav',
+        'transition-transform duration-200 lg:static lg:translate-x-0',
+        open ? 'translate-x-0' : '-translate-x-full',
+      )}
+    >
+      <div className="flex items-center justify-between border-b border-nav-line px-4 py-4">
         <Link to="/" className="flex items-center gap-2.5">
           {/* The brand mark, as the site uses it — the Arabic initial as a
               solid block. Decorative: the wordmark beside it carries the name. */}
@@ -72,6 +84,14 @@ export default function Sidebar({
             </span>
           </span>
         </Link>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close menu"
+          className="p-1 text-nav-muted transition-colors duration-150 hover:text-nav-text lg:hidden"
+        >
+          <ExtraIcon name="close" className="size-5" strokeWidth={2} />
+        </button>
       </div>
 
       <nav className="flex-1 overflow-y-auto py-3" aria-label="Sections">

@@ -1,13 +1,19 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import type { CollectionDef, FieldDef } from '@/lib/admin/registry';
 import { storedFieldNames } from '@/lib/admin/registry';
 import { checkSingleTarget, parseForm } from '@/lib/admin/schema';
 import type { ContentLocale } from '@/types/pb';
-import { errorMessage, fieldErrors, fileUrl } from '~/lib/pb';
+import { errorMessage, fieldErrors } from '~/lib/pb';
 import { localeDirection, localeLabels } from '~/lib/i18n';
 import type { AdminRecord } from '~/lib/queries';
 import { useRelationOptions, useSaveRecord } from '~/lib/queries';
 import { Alert, buttonClass, cn, inputClass } from '~/components/ui';
+import FileDropField from '~/components/FileDropField';
+import MarkdownEditor from '~/components/MarkdownEditor';
+import WorkingHoursInput from '~/components/WorkingHoursInput';
+
+// Leaflet only loads for the Directory collections that carry GPS fields.
+const MapPicker = lazy(() => import('~/components/MapPicker'));
 
 /**
  * One form for all eighteen collections, generated from the registry.
@@ -126,13 +132,17 @@ function ScalarInput({
         <textarea {...shared} rows={3} value={text} onChange={(e) => onChange(e.target.value)} />
       );
     case 'editor':
+      // Markdown across the whole database now — the textarea inside keeps
+      // this field's `name`, so FormData submission is unchanged.
       return (
-        <textarea
-          {...shared}
-          rows={8}
+        <MarkdownEditor
+          id={name}
+          name={name}
           value={text}
-          onChange={(e) => onChange(e.target.value)}
-          className={cn(className, 'font-mono text-xs')}
+          onChange={(next) => onChange(next)}
+          dir={dir}
+          rows={8}
+          invalid={!!error}
         />
       );
     case 'json':
@@ -241,7 +251,8 @@ function TranslatableGroup({
         {field.required ? <span className="ms-0.5 text-danger-text">*</span> : null}
       </legend>
 
-      <div className="grid gap-3 md:grid-cols-3">
+      {/* Markdown editors are too wide for three columns; they stack instead. */}
+      <div className={cn('grid gap-3', field.kind !== 'editor' && 'md:grid-cols-3')}>
         {LOCALE_TABS.map((locale) => {
           const name = `${field.name}_${locale}`;
           const value = values[name];
@@ -269,94 +280,6 @@ function TranslatableGroup({
       </div>
       {field.help ? <p className="mt-2 text-xs text-muted">{field.help}</p> : null}
     </fieldset>
-  );
-}
-
-function currentFiles(record: AdminRecord | null, field: FieldDef): string[] {
-  const value = record?.[field.name];
-  if (Array.isArray(value)) return value.map(String).filter(Boolean);
-  if (typeof value === 'string' && value) return [value];
-  return [];
-}
-
-const IMAGE_EXTENSIONS = /\.(png|jpe?g|gif|webp|avif|svg)$/i;
-
-function FileField({ field, record }: { field: FieldDef; record: AdminRecord | null }) {
-  const files = currentFiles(record, field);
-
-  return (
-    <div>
-      <FieldLabel htmlFor={field.name} required={field.required}>
-        {field.label}
-      </FieldLabel>
-
-      {files.length && record ? (
-        <ul className="mb-2 flex flex-wrap gap-3">
-          {files.map((filename) => (
-            <li
-              key={filename}
-              className="flex items-center gap-2 bg-panel-soft px-2 py-1.5 border border-line"
-            >
-              {IMAGE_EXTENSIONS.test(filename) ? (
-                <img
-                  src={fileUrl(record, filename, '80x80')}
-                  alt=""
-                  className="size-10 object-cover"
-                />
-              ) : null}
-              <a
-                href={fileUrl(record, filename)}
-                target="_blank"
-                rel="noreferrer"
-                className="max-w-48 truncate font-mono text-xs text-accent transition-opacity duration-150 hover:opacity-75"
-              >
-                {filename}
-              </a>
-              {field.multiple ? (
-                <label className="inline-flex items-center gap-1 text-xs text-body">
-                  <input
-                    type="checkbox"
-                    name={`${field.name}__remove`}
-                    value={filename}
-                    className="size-3.5 accent-danger"
-                  />
-                  remove
-                </label>
-              ) : null}
-            </li>
-          ))}
-        </ul>
-      ) : null}
-
-      <input
-        id={field.name}
-        name={field.name}
-        type="file"
-        accept={field.accept}
-        multiple={field.multiple}
-        className="text-sm"
-      />
-
-      {files.length ? (
-        <label className="mt-1.5 flex items-center gap-2">
-          <input
-            type="checkbox"
-            name={`${field.name}__clear`}
-            className="size-4 accent-primary"
-          />
-          <span className="text-xs text-body">
-            {field.multiple ? 'Remove all files' : 'Remove the current file'}
-          </span>
-        </label>
-      ) : null}
-
-      <p className="mt-1 text-xs text-muted">
-        {field.help ??
-          (field.multiple
-            ? 'New files are added to the ones above; nothing is replaced.'
-            : 'Leave empty to keep the current file.')}
-      </p>
-    </div>
   );
 }
 
@@ -464,8 +387,49 @@ export default function EntityForm({
 
       {def.fields.map((field) => {
         if (field.kind === 'file') {
-          return <FileField key={field.name} field={field} record={record} />;
+          return <FileDropField key={field.name} field={field} record={record} />;
         }
+
+        // The weekly-hours editor stands in for the raw JSON textarea. It
+        // submits the same JSON under the same name via a hidden input, so
+        // the parse/validate path below it is unchanged. Its registry help
+        // text describes the JSON shape, which the editor now says visually.
+        if (field.kind === 'json' && field.name === 'working_hours') {
+          return (
+            <div key={field.name}>
+              <FieldLabel htmlFor={field.name} required={field.required}>
+                {field.label}
+              </FieldLabel>
+              <WorkingHoursInput
+                name={field.name}
+                initial={String(values[field.name] ?? '')}
+                error={errors[field.name]}
+              />
+            </div>
+          );
+        }
+
+        // The GPS pair renders as one map block: `gps_lat` brings the map,
+        // `gps_lon` is folded into it. The two number inputs live inside the
+        // picker and keep their names, so submission reads them unchanged.
+        if (field.name === 'gps_lat') {
+          return (
+            <Suspense key="gps" fallback={<div className="skeleton h-72" aria-hidden="true" />}>
+              <MapPicker
+                latName="gps_lat"
+                lonName="gps_lon"
+                lat={String(values.gps_lat ?? '')}
+                lon={String(values.gps_lon ?? '')}
+                onChange={(nextLat, nextLon) => {
+                  setValue('gps_lat', nextLat);
+                  setValue('gps_lon', nextLon);
+                }}
+                errors={{ lat: errors.gps_lat, lon: errors.gps_lon }}
+              />
+            </Suspense>
+          );
+        }
+        if (field.name === 'gps_lon') return null;
 
         if (field.translatable) {
           return (
